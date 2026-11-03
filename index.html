@@ -5,140 +5,493 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Water Bottle Logger</title>
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="color-scheme" content="light dark">
+
 <style>
-    body {
-        font-family: Arial, sans-serif;
-        background:#0f172a;
-        color:#e2e8f0;
-        padding:20px;
+    :root {
+        --bg:#EEF7F8;
+        --glow:rgba(56,182,201,.25);
+        --surface:#FFFFFF;
+        --surface-2:#E4F3F5;
+        --ink:#0B3442;
+        --muted:#547882;
+        --line:#D0E5E9;
+        --primary:#0A7A90;
+        --primary-text:#0A7A90;
+        --q1:#0B8AA1;
+        --q2:#076E84;
+        --on-primary:#FFFFFF;
+        --good:#0F6E52;
+        --good-bg:#DAF2E8;
+        --danger:#B03535;
+        --danger-bg:#FBE7E5;
+        --warn:#F5B93A;
+        --shadow:0 1px 2px rgba(11,52,66,.06), 0 10px 28px rgba(10,122,144,.10);
+        --display:"Bricolage Grotesque","DM Sans","Segoe UI",system-ui,sans-serif;
+        --body:"DM Sans","Segoe UI",system-ui,-apple-system,sans-serif;
     }
 
-    h1 { text-align:center; }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --bg:#06202A;
+            --glow:rgba(60,193,214,.14);
+            --surface:#0C3040;
+            --surface-2:#113A4C;
+            --ink:#E3F3F5;
+            --muted:#8DB3BD;
+            --line:#1C4B5D;
+            --primary:#3CC1D6;
+            --primary-text:#5ED0E2;
+            --q1:#4FCDE0;
+            --q2:#2BA9BF;
+            --on-primary:#032A33;
+            --good:#7EE0B8;
+            --good-bg:#10402F;
+            --danger:#FF9B94;
+            --danger-bg:#4A2022;
+            --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.25);
+        }
+    }
 
+    * { box-sizing:border-box; }
+
+    body {
+        margin:0;
+        min-height:100vh;
+        padding:22px 16px 90px;
+        font-family:var(--body);
+        font-size:15px;
+        line-height:1.45;
+        color:var(--ink);
+        background:
+            radial-gradient(900px 420px at 90% -10%, var(--glow), transparent 65%),
+            var(--bg);
+        background-attachment:fixed;
+    }
+
+    .container { max-width:720px; margin:auto; }
+
+    /* ---------- header ---------- */
     .topbar {
         display:flex;
         justify-content:space-between;
         align-items:center;
-        margin-bottom:10px;
-        gap:10px;
+        gap:12px;
+        margin-bottom:18px;
     }
 
-    .container { max-width:900px; margin:auto; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .brand svg { flex:none; }
 
+    h1 {
+        margin:0;
+        font-family:var(--display);
+        font-weight:700;
+        font-size:26px;
+        letter-spacing:-0.02em;
+        line-height:1.1;
+    }
+
+    h2, h3 { font-family:var(--display); margin:0; }
+
+    /* ---------- inputs & buttons ---------- */
     input, select {
-        padding:10px;
-        border-radius:8px;
-        border:none;
+        font:inherit;
+        padding:12px 16px;
+        border-radius:14px;
+        border:1.5px solid var(--line);
+        background:var(--surface);
+        color:var(--ink);
         flex:1;
         min-width:120px;
     }
 
-    button {
-        padding:10px 15px;
-        border:none;
-        border-radius:8px;
-        background:#38bdf8;
-        cursor:pointer;
-        font-weight:bold;
+    input::placeholder { color:var(--muted); }
+
+    input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible {
+        outline:2.5px solid var(--primary);
+        outline-offset:2px;
     }
 
+    button {
+        font:inherit;
+        font-weight:600;
+        padding:11px 18px;
+        border:0;
+        border-radius:14px;
+        background:var(--primary);
+        color:var(--on-primary);
+        cursor:pointer;
+        transition:transform .12s ease, filter .12s ease;
+    }
+
+    button:active { transform:scale(.96); }
+    @media (hover:hover) { button:hover { filter:brightness(1.07); } }
+
+    .pill-btn {
+        background:var(--surface);
+        color:var(--primary-text);
+        border:1.5px solid var(--line);
+        box-shadow:var(--shadow);
+    }
+
+    .add-row { display:flex; gap:10px; }
+    .search { width:100%; margin-top:10px; }
+
+    /* ---------- cards ---------- */
     .card {
-        background:#1e293b;
-        padding:15px;
-        border-radius:12px;
-        margin-bottom:15px;
+        background:var(--surface);
+        border-radius:24px;
+        padding:18px;
+        margin-top:16px;
+        box-shadow:var(--shadow);
     }
 
     .row {
         display:flex;
         justify-content:space-between;
         align-items:center;
-        margin-top:10px;
+        margin-top:12px;
         gap:10px;
         flex-wrap:wrap;
     }
 
-    .small {
-        font-size:12px;
-        color:#94a3b8;
+    .small { font-size:13px; color:var(--muted); }
+
+    .card-head {
+        display:flex;
+        justify-content:space-between;
+        align-items:flex-start;
+        gap:10px;
+        flex-wrap:wrap;
     }
+
+    .card-head h2 {
+        font-size:22px;
+        font-weight:700;
+        letter-spacing:-0.01em;
+        word-break:break-word;
+    }
+
+    .price-chip {
+        padding:6px 12px;
+        font-size:13px;
+        font-weight:600;
+        background:var(--surface-2);
+        color:var(--primary-text);
+        border-radius:999px;
+    }
+
+    .stats {
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:10px;
+        margin-top:14px;
+    }
+
+    .stat {
+        background:var(--surface-2);
+        border-radius:16px;
+        padding:10px 14px;
+        display:flex;
+        flex-direction:column;
+    }
+
+    .stat-label { font-size:12.5px; color:var(--muted); font-weight:500; }
+
+    .stat-value {
+        font-family:var(--display);
+        font-size:26px;
+        font-weight:700;
+        line-height:1.15;
+    }
+
+    /* ---------- the quick buttons ---------- */
+    .quick-row { display:flex; gap:10px; margin-top:14px; }
+
+    .qbtn {
+        flex:1;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        gap:2px;
+        padding:14px 0 12px;
+        border-radius:20px;
+        background:linear-gradient(165deg, var(--q1), var(--q2));
+        color:var(--on-primary);
+        box-shadow:0 8px 16px -6px rgba(7,110,132,.55), inset 0 1.5px 0 rgba(255,255,255,.4);
+    }
+
+    .qnum {
+        font-family:var(--display);
+        font-size:30px;
+        font-weight:700;
+        line-height:1;
+    }
+
+    .qlbl { font-size:12.5px; font-weight:600; }
+
+    .qbtn.other {
+        flex:.8;
+        background:var(--surface-2);
+        color:var(--primary-text);
+        box-shadow:none;
+        border:1.5px solid var(--line);
+    }
+
+    .actions { display:flex; gap:10px; margin-top:14px; }
+
+    .paid-btn {
+        flex:1;
+        background:var(--good-bg);
+        color:var(--good);
+    }
+
+    .danger-ghost {
+        background:transparent;
+        color:var(--danger);
+        border:1.5px solid var(--danger-bg);
+    }
+
+    /* ---------- log entries ---------- */
+    .log-list { margin-top:14px; border-top:1.5px solid var(--line); }
+
+    .log {
+        display:flex;
+        align-items:center;
+        gap:12px;
+        padding:11px 0;
+        border-bottom:1px solid var(--line);
+    }
+
+    .log:last-child { border-bottom:none; padding-bottom:0; }
+
+    .log-dot {
+        flex:none;
+        width:10px; height:10px;
+        border-radius:50% 50% 50% 0;
+        transform:rotate(-45deg);
+        background:var(--primary);
+    }
+
+    .log-main { flex:1; min-width:0; }
+    .log-main strong { font-family:var(--display); font-size:17px; }
+    .log-date { color:var(--muted); margin-left:6px; }
+    .log-actions { display:flex; gap:6px; flex:none; }
 
     .btn {
-        padding:5px 8px;
-        font-size:12px;
+        padding:6px 11px;
+        font-size:12.5px;
+        background:var(--surface-2);
+        color:var(--ink);
+        border-radius:10px;
     }
 
-    .history-date {
-        background:#0ea5e9;
-        color:black;
-        padding:4px 10px;
-        border-radius:6px;
-        font-weight:bold;
-        display:inline-block;
+    .btn.x { color:var(--danger); }
+
+    .empty {
+        text-align:center;
+        color:var(--muted);
+        padding:48px 16px;
+    }
+
+    /* ---------- history ---------- */
+    .history-head h2 { font-size:24px; }
+
+    .reset-btn { background:var(--good-bg); color:var(--good); }
+
+    .history-grand {
+        display:flex;
+        justify-content:center;
+        align-items:center;
+        flex-wrap:wrap;
+        gap:4px 10px;
+        padding:9px 14px;
+        margin:2px 0 14px;
+        border-radius:999px;
+        background:linear-gradient(90deg,var(--primary),#22c55e);
+        color:var(--on-primary);
+        font-size:14px;
+        font-weight:700;
+        text-align:center;
+        box-shadow:0 3px 10px rgba(0,0,0,.25);
+    }
+    .history-grand-label {
+        font-size:11px;
+        font-weight:800;
+        letter-spacing:.1em;
+        text-transform:uppercase;
+        background:rgba(0,0,0,.18);
+        padding:3px 9px;
+        border-radius:999px;
+    }
+    .history-grand-value { white-space:nowrap; }
+
+    .company-card { padding:0; overflow:hidden; }
+    .company-card > summary { list-style:none; }
+    .company-card > summary::-webkit-details-marker { display:none; }
+    .company-card > :not(summary) { margin-left:18px; margin-right:18px; }
+    .company-card > :last-child { margin-bottom:18px; }
+
+    .company-summary {
+        display:grid;
+        grid-template-columns:1fr auto auto;
+        align-items:center;
+        gap:8px 12px;
+        padding:18px;
+        cursor:pointer;
+        color:var(--ink);
+    }
+
+    .company-summary::after {
+        content:"";
+        grid-column:3;
+        grid-row:1;
+        width:9px; height:9px;
+        border-right:2.5px solid var(--primary-text);
+        border-bottom:2.5px solid var(--primary-text);
+        transform:rotate(45deg) translateY(-2px);
+        transition:transform .2s ease;
+    }
+
+    .company-card[open] > .company-summary::after { transform:rotate(-135deg) translateY(-2px); }
+
+    .company-name {
+        grid-column:1;
+        grid-row:1;
+        font-family:var(--display);
+        font-size:19px;
+        font-weight:700;
+        word-break:break-word;
+    }
+
+    .company-total {
+        font-size:13px;
+        font-weight:600;
+        color:var(--primary-text);
+        white-space:nowrap;
+        grid-column:2;
+        grid-row:1;
+        justify-self:end;
+        text-align:right;
     }
 
     .entry-box {
-        margin-top:10px;
-        padding:10px;
-        border-left:3px solid #38bdf8;
-        background:#162033;
-        border-radius:8px;
+        margin-top:12px;
+        padding:14px;
+        border-radius:18px;
+        background:var(--surface-2);
     }
 
-    .entry-qty,
-    .entry-amount {
-        font-weight:bold;
-        font-size:16px;
-        margin-top:6px;
+    .history-date {
+        background:var(--primary);
+        color:var(--on-primary);
+        padding:4px 12px;
+        border-radius:999px;
+        font-weight:600;
+        font-size:13.5px;
+        display:inline-block;
     }
 
+    .entry-box button[style] {
+        background:var(--danger-bg) !important;
+        color:var(--danger);
+        padding:6px 12px;
+        font-size:13px;
+    }
+
+    .entry-qty, .entry-amount {
+        font-family:var(--display);
+        font-weight:700;
+        font-size:18px;
+        margin-top:8px;
+    }
+
+    .entry-amount { margin-top:2px; color:var(--primary-text); }
+
+    details { margin-top:12px; }
+
+    .entry-box details {
+        background:var(--surface);
+        border-radius:12px;
+        padding:10px 14px;
+    }
+
+    summary { cursor:pointer; color:var(--primary-text); font-weight:600; }
+
+    .history-log { margin-top:8px; padding:8px 0; border-bottom:1px solid var(--line); }
+    .history-log:last-child { border-bottom:none; }
+
+    .company-card > .row button[style] {
+        background:var(--danger-bg) !important;
+        color:var(--danger);
+        font-size:13px;
+        padding:8px 14px;
+    }
+
+    /* ---------- modal & toast ---------- */
     .modal {
         position:fixed;
-        top:0; left:0;
-        width:100%; height:100%;
-        background:rgba(0,0,0,0.6);
+        inset:0;
+        background:rgba(6,32,42,.55);
+        backdrop-filter:blur(3px);
         display:none;
         align-items:center;
         justify-content:center;
+        padding:16px;
+        z-index:60;
     }
 
     .modal-box {
-        background:#1e293b;
-        padding:20px;
-        border-radius:12px;
+        background:var(--surface);
+        padding:22px;
+        border-radius:24px;
         display:flex;
         flex-direction:column;
-        gap:10px;
-        min-width:250px;
+        gap:12px;
+        width:100%;
+        max-width:320px;
+        box-shadow:var(--shadow);
     }
 
-    details {
-        margin-top:12px;
-        background:#0f172a;
-        border-radius:8px;
-        padding:10px;
+    .modal-title { font-family:var(--display); font-weight:700; font-size:18px; }
+    .cancel-btn { background:var(--surface-2); color:var(--ink); }
+
+    #toast {
+        position:fixed;
+        top:calc(16px + env(safe-area-inset-top, 0px));
+        left:50%;
+        transform:translateX(-50%);
+        width:max-content;
+        max-width:calc(100% - 32px);
+        background:var(--ink);
+        color:var(--bg);
+        padding:10px 10px 10px 18px;
+        border-radius:999px;
+        display:none;
+        align-items:center;
+        gap:14px;
+        box-shadow:0 12px 30px rgba(0,0,0,.28);
+        z-index:70;
+        font-weight:500;
     }
 
-    summary {
-        cursor:pointer;
-        color:#38bdf8;
-        font-weight:bold;
-        outline:none;
+    #toast button {
+        background:var(--warn);
+        color:#3A2600;
+        padding:8px 16px;
+        border-radius:999px;
     }
 
-    .history-log {
-        margin-top:8px;
-        padding:8px 0;
-        border-bottom:1px solid #334155;
+    @media (max-width:420px) {
+        h1 { font-size:22px; }
     }
 
-    .history-log:last-child {
-        border-bottom:none;
-    }
-
-    .reset-btn {
-        background:#22c55e;
-        color:#06220f;
+    @media (prefers-reduced-motion: reduce) {
+        * { transition:none !important; }
     }
 </style>
 </head>
@@ -148,17 +501,29 @@
 <div class="container">
 
     <div class="topbar">
-        <h1>Water Bottle Logger</h1>
-        <button onclick="toggleView()">History</button>
+        <div class="brand">
+            <svg width="30" height="36" viewBox="0 0 30 36" aria-hidden="true">
+                <defs>
+                    <linearGradient id="dropG" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#4FCDE0"/>
+                        <stop offset="1" stop-color="#076E84"/>
+                    </linearGradient>
+                </defs>
+                <path d="M15 1C15 1 3 15 3 23a12 12 0 0 0 24 0C27 15 15 1 15 1Z" fill="url(#dropG)"/>
+                <path d="M9 22a6.2 6.2 0 0 0 4.5 6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <h1>Water Bottle Logger</h1>
+        </div>
+        <button id="viewBtn" class="pill-btn" onclick="toggleView()">History</button>
     </div>
 
     <div id="appView">
-        <div class="row">
+        <div class="add-row">
             <input id="itemName" placeholder="Enter company name" />
-            <button onclick="addItem()">Initiate</button>
+            <button onclick="addItem()">Add company</button>
         </div>
 
-        <input id="search" placeholder="Search..." oninput="render()" style="width:100%;margin-top:10px" />
+        <input id="search" class="search" placeholder="Search companies" oninput="render()" />
 
         <div id="list"></div>
     </div>
@@ -167,11 +532,14 @@
 
 </div>
 
+<div id="toast"><span id="toastMsg"></span><button onclick="undoLast()">Undo</button></div>
+
 <div class="modal" id="dateModal" onclick="closeModalOutside(event)">
     <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-title">Change date</div>
         <input type="date" id="dateInput" />
-        <button onclick="saveDate()">Save</button>
-        <button onclick="closeModal()" style="background:red">Cancel</button>
+        <button onclick="saveDate()">Save date</button>
+        <button class="cancel-btn" onclick="closeModal()">Cancel</button>
     </div>
 </div>
 
@@ -207,6 +575,7 @@ let view = "active";
 let editIndex = null;
 let editLogIndex = null;
 let selectedCompany = "all";
+const openCompanies = new Set();
 
 onSnapshot(collection(db, "items"), (snap) => {
     items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -278,6 +647,49 @@ window.logEntry = async function (i) {
     await updateDoc(doc(db, "items", item.id), {
         logs: item.logs
     });
+};
+
+let lastAdded = null;
+let toastTimer = null;
+
+function showToast(msg) {
+    document.getElementById("toastMsg").textContent = msg;
+    const t = document.getElementById("toast");
+    t.style.display = "flex";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = "none"; lastAdded = null; }, 5000);
+}
+
+window.quickLog = async function (id, qty) {
+    const item = items.find(x => x.id === id);
+    if (!item) return;
+
+    const logs = item.logs || [];
+    const entry = { qty: Number(qty), date: formatDate(), comment: "" };
+    logs.push(entry);
+
+    await updateDoc(doc(db, "items", id), { logs });
+
+    lastAdded = { id, qty: entry.qty, date: entry.date };
+    showToast(`${qty} bottle${qty > 1 ? "s" : ""} added to ${item.name}`);
+};
+
+window.undoLast = async function () {
+    if (!lastAdded) return;
+    const item = items.find(x => x.id === lastAdded.id);
+    if (!item) return;
+
+    const logs = item.logs || [];
+    for (let k = logs.length - 1; k >= 0; k--) {
+        if (Number(logs[k].qty) === lastAdded.qty && logs[k].date === lastAdded.date && !logs[k].comment) {
+            logs.splice(k, 1);
+            break;
+        }
+    }
+    await updateDoc(doc(db, "items", item.id), { logs });
+
+    lastAdded = null;
+    document.getElementById("toast").style.display = "none";
 };
 
 window.editPrice = async function (i) {
@@ -401,6 +813,9 @@ window.toggleView = function () {
     document.getElementById("historyView").style.display =
         view === "history" ? "block" : "none";
 
+    document.getElementById("viewBtn").textContent =
+        view === "history" ? "Back" : "History";
+
     if (view === "history") renderHistory();
 };
 
@@ -468,7 +883,7 @@ window.renderHistory = function () {
     const companies = Object.keys(data);
 
     div.innerHTML = `
-        <div class="row" style="margin-bottom:10px;">
+        <div class="row history-head" style="margin-bottom:10px;">
             <h2 style="margin:0;">History</h2>
             <button class="reset-btn" onclick="resetHistoryFilter()">Reset</button>
         </div>
@@ -496,29 +911,40 @@ window.renderHistory = function () {
         return;
     }
 
+    let grandQty = 0, grandAmount = 0;
+    visibleCompanies.forEach((company) => {
+        (data[company] || []).forEach((e) => {
+            grandQty += Number(e.totalQty || 0);
+            grandAmount += Number(e.totalAmount || 0);
+        });
+    });
+
+    let html = `
+        <div class="history-grand">
+            <span class="history-grand-label">${filterValue === "all" ? "Grand Total" : "Total"}</span>
+            <span class="history-grand-value">Qty: ${grandQty} | Amount: ${grandAmount}</span>
+        </div>
+    `;
+
     visibleCompanies.forEach((company) => {
         const safeCompany = JSON.stringify(company);
+        const entries = data[company] || [];
 
-        div.innerHTML += `
-            <div class="card">
-                <div class="row">
-                    <h3>${escapeHtml(company)}</h3>
-                    <button style="background:red" onclick='deleteHistoryCompany(${safeCompany})'>
-                        Delete Company
-                    </button>
-                </div>
-        `;
+        const companyQty = entries.reduce((a, e) => a + Number(e.totalQty || 0), 0);
+        const companyAmount = entries.reduce((a, e) => a + Number(e.totalAmount || 0), 0);
+        const isOpen = openCompanies.has(company) ? "open" : "";
 
-        [...data[company]]
-            .sort((a, b) => parseAppDate(b.paidDate) - parseAppDate(a.paidDate))
-            .forEach((entry, i) => {
+        const entriesHtml = entries
+            .map((entry, idx) => ({ entry, idx }))
+            .sort((a, b) => parseAppDate(b.entry.paidDate) - parseAppDate(a.entry.paidDate))
+            .map(({ entry, idx }) => {
                 const safeLogs = Array.isArray(entry.logs) ? entry.logs : [];
 
-                div.innerHTML += `
+                return `
                     <div class="entry-box">
                         <div class="row">
                             <div class="history-date">${escapeHtml(entry.paidDate || "")}</div>
-                            <button style="background:#ef4444" onclick='deleteHistoryEntry(${safeCompany}, ${i})'>
+                            <button style="background:#ef4444" onclick='deleteHistoryEntry(${safeCompany}, ${idx})'>
                                 Delete
                             </button>
                         </div>
@@ -541,9 +967,32 @@ window.renderHistory = function () {
                         </details>
                     </div>
                 `;
-            });
+            }).join("");
 
-        div.innerHTML += `</div>`;
+        html += `
+            <details class="card company-card" data-company="${escapeHtml(company)}" ${isOpen}>
+                <summary class="company-summary">
+                    <span class="company-name">${escapeHtml(company)}</span>
+                    <span class="company-total">Qty: ${companyQty} | Amount: ${companyAmount}</span>
+                </summary>
+                <div class="row" style="justify-content:flex-end;">
+                    <button style="background:red" onclick='deleteHistoryCompany(${safeCompany})'>
+                        Delete Company
+                    </button>
+                </div>
+                ${entriesHtml}
+            </details>
+        `;
+    });
+
+    div.insertAdjacentHTML("beforeend", html);
+
+    div.querySelectorAll("details.company-card").forEach((d) => {
+        d.addEventListener("toggle", () => {
+            const name = d.dataset.company;
+            if (d.open) openCompanies.add(name);
+            else openCompanies.delete(name);
+        });
     });
 };
 
@@ -555,43 +1004,61 @@ window.render = function () {
 
     items
         .filter(item => (item.name || "").toLowerCase().includes(search))
-        .forEach((item, i) => {
+        .forEach((item) => {
+            const i = items.indexOf(item);
             const logs = item.logs || [];
             const totalQty = logs.reduce((a, b) => a + Number(b.qty || 0), 0);
             const totalAmount = totalQty * (item.price || 0);
 
-            let html = `
+            const logsHtml = logs.map((log, j) => `
+                <div class="log">
+                    <span class="log-dot"></span>
+                    <div class="log-main">
+                        <div><strong>${escapeHtml(String(log.qty))}</strong><span class="log-date">${escapeHtml(log.date || "")}</span></div>
+                        ${log.comment ? `<div class="small">${escapeHtml(log.comment)}</div>` : ""}
+                    </div>
+                    <div class="log-actions">
+                        <button class="btn" onclick="editDate(${i},${j})">Date</button>
+                        <button class="btn" onclick="editComment(${i},${j})">Note</button>
+                        <button class="btn x" onclick="deleteEntry(${i},${j})" aria-label="Delete entry">✕</button>
+                    </div>
+                </div>
+            `).join("");
+
+            list.innerHTML += `
                 <div class="card">
-                    <h2>${escapeHtml(item.name || "")}</h2>
-                    <div class="small">Qty: ${totalQty} | Amount: ${totalAmount}</div>
-
-                    <div class="row">
-                        <button onclick="logEntry(${i})">Add</button>
-                        <button onclick="editPrice(${i})">Edit Price</button>
-                        <button onclick="payCompany(${i})">Paid</button>
-                        <button onclick="deleteCompany(${i})">Delete</button>
+                    <div class="card-head">
+                        <h2>${escapeHtml(item.name || "")}</h2>
+                        <button class="price-chip" onclick="editPrice(${i})" title="Edit price">${Number(item.price || 0)} per bottle &nbsp;✎</button>
                     </div>
+
+                    <div class="stats">
+                        <div class="stat"><span class="stat-label">Bottles</span><span class="stat-value">${totalQty}</span></div>
+                        <div class="stat"><span class="stat-label">Amount</span><span class="stat-value">${totalAmount}</span></div>
+                    </div>
+
+                    <div class="quick-row">
+                        <button class="qbtn" onclick="quickLog('${item.id}', 1)"><span class="qnum">1</span><span class="qlbl">bottle</span></button>
+                        <button class="qbtn" onclick="quickLog('${item.id}', 2)"><span class="qnum">2</span><span class="qlbl">bottles</span></button>
+                        <button class="qbtn" onclick="quickLog('${item.id}', 3)"><span class="qnum">3</span><span class="qlbl">bottles</span></button>
+                        <button class="qbtn other" onclick="logEntry(${i})"><span class="qnum">+</span><span class="qlbl">other</span></button>
+                    </div>
+
+                    <div class="actions">
+                        <button class="paid-btn" onclick="payCompany(${i})">Mark as paid</button>
+                        <button class="danger-ghost" onclick="deleteCompany(${i})">Delete</button>
+                    </div>
+
+                    ${logs.length ? `<div class="log-list">${logsHtml}</div>` : ""}
+                </div>
             `;
-
-            logs.forEach((log, j) => {
-                html += `
-                    <div class="row">
-                        <div>
-                            <div>${escapeHtml(String(log.qty))} - ${escapeHtml(log.date || "")}</div>
-                            ${log.comment ? `<div class="small">${escapeHtml(log.comment)}</div>` : ""}
-                        </div>
-                        <div>
-                            <button class="btn" onclick="editDate(${i},${j})">Edit</button>
-                            <button class="btn" onclick="editComment(${i},${j})">Comment</button>
-                            <button class="btn" onclick="deleteEntry(${i},${j})">X</button>
-                        </div>
-                    </div>
-                `;
-            });
-
-            html += `</div>`;
-            list.innerHTML += html;
         });
+
+    if (!list.innerHTML.trim()) {
+        list.innerHTML = `<div class="empty">${
+            items.length ? "No company matches your search." : "No companies yet. Add your first one above."
+        }</div>`;
+    }
 };
 </script>
 
