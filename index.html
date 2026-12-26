@@ -488,6 +488,8 @@
 
     @media (max-width:420px) {
         h1 { font-size:22px; }
+        .log { flex-wrap:wrap; }
+        .log-actions { width:100%; justify-content:flex-end; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -546,14 +548,17 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-    getFirestore,
+    initializeFirestore,
+    persistentLocalCache,
+    persistentMultipleTabManager,
+    writeBatch,
+    arrayUnion,
     collection,
     addDoc,
     onSnapshot,
     updateDoc,
     deleteDoc,
     doc,
-    getDoc,
     setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -567,7 +572,18 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+// Keep a copy on the device; unsent changes survive closing the app
+const db = initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
+
+// Writes are saved on the device at once. Don't wait for the server, which never answers while offline.
+function send(write) {
+    write.catch(err => {
+        console.error(err);
+        alert("Could not save: " + err.message);
+    });
+}
 
 let items = [];
 let history = {};
@@ -619,15 +635,24 @@ function escapeHtml(str = "") {
         .replaceAll("'", "&#39;");
 }
 
+// A typed amount wins; otherwise it is bottles x price
+function hasAmount(log) {
+    return typeof log.amount === "number";
+}
+
+function logAmount(log, price) {
+    return hasAmount(log) ? log.amount : Number(log.qty || 0) * Number(price || 0);
+}
+
 window.addItem = async function () {
     const name = document.getElementById("itemName").value.trim();
     if (!name) return;
 
-    await addDoc(collection(db, "items"), {
+    send(addDoc(collection(db, "items"), {
         name,
         price: 150,
         logs: []
-    });
+    }));
 
     document.getElementById("itemName").value = "";
 };
@@ -644,9 +669,9 @@ window.logEntry = async function (i) {
         comment: ""
     });
 
-    await updateDoc(doc(db, "items", item.id), {
+    send(updateDoc(doc(db, "items", item.id), {
         logs: item.logs
-    });
+    }));
 };
 
 let lastAdded = null;
@@ -668,7 +693,7 @@ window.quickLog = async function (id, qty) {
     const entry = { qty: Number(qty), date: formatDate(), comment: "" };
     logs.push(entry);
 
-    await updateDoc(doc(db, "items", id), { logs });
+    send(updateDoc(doc(db, "items", id), { logs }));
 
     lastAdded = { id, qty: entry.qty, date: entry.date };
     showToast(`${qty} bottle${qty > 1 ? "s" : ""} added to ${item.name}`);
@@ -681,12 +706,12 @@ window.undoLast = async function () {
 
     const logs = item.logs || [];
     for (let k = logs.length - 1; k >= 0; k--) {
-        if (Number(logs[k].qty) === lastAdded.qty && logs[k].date === lastAdded.date && !logs[k].comment) {
+        if (Number(logs[k].qty) === lastAdded.qty && logs[k].date === lastAdded.date && !logs[k].comment && !hasAmount(logs[k])) {
             logs.splice(k, 1);
             break;
         }
     }
-    await updateDoc(doc(db, "items", item.id), { logs });
+    send(updateDoc(doc(db, "items", item.id), { logs }));
 
     lastAdded = null;
     document.getElementById("toast").style.display = "none";
@@ -699,9 +724,9 @@ window.editPrice = async function (i) {
     if (newPrice === null) return;
     if (isNaN(newPrice)) return alert("Invalid price");
 
-    await updateDoc(doc(db, "items", item.id), {
+    send(updateDoc(doc(db, "items", item.id), {
         price: Number(newPrice)
-    });
+    }));
 };
 
 window.editComment = async function (i, j) {
@@ -713,9 +738,30 @@ window.editComment = async function (i, j) {
 
     item.logs[j].comment = newComment.trim();
 
-    await updateDoc(doc(db, "items", item.id), {
+    send(updateDoc(doc(db, "items", item.id), {
         logs: item.logs
-    });
+    }));
+};
+
+window.editAmount = async function (i, j) {
+    const item = items[i];
+    const log = item.logs[j];
+    const input = prompt("Enter amount (leave empty to use the price per bottle):", logAmount(log, item.price));
+
+    if (input === null) return;
+
+    const text = input.replaceAll(",", "").trim();
+    if (text === "") {
+        delete log.amount;
+    } else {
+        const amount = Number(text);
+        if (!Number.isFinite(amount) || amount < 0) return alert("Invalid amount");
+        log.amount = amount;
+    }
+
+    send(updateDoc(doc(db, "items", item.id), {
+        logs: item.logs
+    }));
 };
 
 window.payCompany = async function (i) {
@@ -728,37 +774,33 @@ window.payCompany = async function (i) {
     }
 
     const totalQty = logs.reduce((a, b) => a + Number(b.qty || 0), 0);
-    const totalAmount = totalQty * (item.price || 0);
+    const totalAmount = logs.reduce((a, b) => a + logAmount(b, item.price), 0);
 
-    const ref = doc(db, "history", "main");
-    const snap = await getDoc(ref);
-    const data = snap.exists() ? snap.data() : {};
-
-    if (!data[item.name]) data[item.name] = [];
-
-    data[item.name].push({
+    const entry = {
         totalQty,
         totalAmount,
         paidDate: formatDate(),
+        paidAt: Date.now(),
         logs: logs.map(log => ({
             qty: Number(log.qty || 0),
             date: log.date || "",
-            comment: log.comment || ""
+            comment: log.comment || "",
+            amount: logAmount(log, item.price)
         }))
-    });
+    };
 
-    await setDoc(ref, data);
-
-    await updateDoc(doc(db, "items", item.id), {
-        logs: []
-    });
+    // Both changes are saved together, or neither is
+    const batch = writeBatch(db);
+    batch.set(doc(db, "history", "main"), { [item.name]: arrayUnion(entry) }, { merge: true });
+    batch.update(doc(db, "items", item.id), { logs: [] });
+    send(batch.commit());
 
     alert("Moved to History");
 };
 
 window.deleteCompany = async function (i) {
     if (!confirm("Delete Company?")) return;
-    await deleteDoc(doc(db, "items", items[i].id));
+    send(deleteDoc(doc(db, "items", items[i].id)));
 };
 
 window.editDate = function (i, j) {
@@ -777,9 +819,9 @@ window.saveDate = async function () {
         const item = items[editIndex];
         item.logs[editLogIndex].date = formatDate(new Date(val));
 
-        await updateDoc(doc(db, "items", item.id), {
+        send(updateDoc(doc(db, "items", item.id), {
             logs: item.logs
-        });
+        }));
     } catch (err) {
         console.error(err);
     }
@@ -791,9 +833,9 @@ window.deleteEntry = async function (i, j) {
     const item = items[i];
     item.logs.splice(j, 1);
 
-    await updateDoc(doc(db, "items", item.id), {
+    send(updateDoc(doc(db, "items", item.id), {
         logs: item.logs
-    });
+    }));
 };
 
 window.closeModal = function () {
@@ -860,7 +902,7 @@ window.deleteHistoryEntry = async function (company, index) {
         }
     }
 
-    await setDoc(doc(db, "history", "main"), history);
+    send(setDoc(doc(db, "history", "main"), history));
     renderHistory();
 };
 
@@ -873,7 +915,7 @@ window.deleteHistoryCompany = async function (company) {
         selectedCompany = "all";
     }
 
-    await setDoc(doc(db, "history", "main"), history);
+    send(setDoc(doc(db, "history", "main"), history));
     renderHistory();
 };
 
@@ -958,7 +1000,7 @@ window.renderHistory = function () {
                                 safeLogs.length
                                     ? safeLogs.map(log => `
                                         <div class="history-log">
-                                            <div>${escapeHtml(String(log.qty))} - ${escapeHtml(log.date || "")}</div>
+                                            <div>${escapeHtml(String(log.qty))} - ${escapeHtml(log.date || "")}${hasAmount(log) ? ` - Amount: ${log.amount}` : ""}</div>
                                             ${log.comment ? `<div class="small">${escapeHtml(log.comment)}</div>` : ""}
                                         </div>
                                     `).join("")
@@ -1008,18 +1050,19 @@ window.render = function () {
             const i = items.indexOf(item);
             const logs = item.logs || [];
             const totalQty = logs.reduce((a, b) => a + Number(b.qty || 0), 0);
-            const totalAmount = totalQty * (item.price || 0);
+            const totalAmount = logs.reduce((a, b) => a + logAmount(b, item.price), 0);
 
             const logsHtml = logs.map((log, j) => `
                 <div class="log">
                     <span class="log-dot"></span>
                     <div class="log-main">
-                        <div><strong>${escapeHtml(String(log.qty))}</strong><span class="log-date">${escapeHtml(log.date || "")}</span></div>
+                        <div><strong>${escapeHtml(String(log.qty))}</strong><span class="log-date">${escapeHtml(log.date || "")}</span><span class="log-date">Amount: ${logAmount(log, item.price)}</span></div>
                         ${log.comment ? `<div class="small">${escapeHtml(log.comment)}</div>` : ""}
                     </div>
                     <div class="log-actions">
                         <button class="btn" onclick="editDate(${i},${j})">Date</button>
                         <button class="btn" onclick="editComment(${i},${j})">Note</button>
+                        <button class="btn" onclick="editAmount(${i},${j})">Amount</button>
                         <button class="btn x" onclick="deleteEntry(${i},${j})" aria-label="Delete entry">✕</button>
                     </div>
                 </div>
