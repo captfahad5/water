@@ -10,6 +10,32 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <meta name="color-scheme" content="light dark">
 
+<script>
+    // Apply the saved choice before the page is drawn
+    try {
+        const t = localStorage.getItem("theme");
+        if (t) document.documentElement.dataset.theme = t;
+    } catch (e) {}
+
+    function isDark() {
+        const t = document.documentElement.dataset.theme;
+        return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    }
+
+    function updateThemeButton() {
+        const b = document.getElementById("themeBtn");
+        b.textContent = isDark() ? "☀️" : "🌙";
+        b.setAttribute("aria-label", isDark() ? "Switch to light mode" : "Switch to dark mode");
+    }
+
+    function toggleTheme() {
+        const next = isDark() ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem("theme", next); } catch (e) {}
+        updateThemeButton();
+    }
+</script>
+
 <style>
     :root {
         --bg:#EEF7F8;
@@ -35,7 +61,7 @@
     }
 
     @media (prefers-color-scheme: dark) {
-        :root {
+        :root:not([data-theme="light"]) {
             --bg:#06202A;
             --glow:rgba(60,193,214,.14);
             --surface:#0C3040;
@@ -55,6 +81,30 @@
             --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.25);
         }
     }
+
+    :root[data-theme="dark"] {
+            --bg:#06202A;
+            --glow:rgba(60,193,214,.14);
+            --surface:#0C3040;
+            --surface-2:#113A4C;
+            --ink:#E3F3F5;
+            --muted:#8DB3BD;
+            --line:#1C4B5D;
+            --primary:#3CC1D6;
+            --primary-text:#5ED0E2;
+            --q1:#4FCDE0;
+            --q2:#2BA9BF;
+            --on-primary:#032A33;
+            --good:#7EE0B8;
+            --good-bg:#10402F;
+            --danger:#FF9B94;
+            --danger-bg:#4A2022;
+            --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.25);
+    }
+    :root[data-theme="dark"] { color-scheme:dark; }
+    :root[data-theme="light"] { color-scheme:light; }
+
+    .top-actions { display:flex; gap:8px; flex:none; }
 
     * { box-sizing:border-box; }
 
@@ -495,6 +545,18 @@
     .credit-end { margin-top:28px; text-align:center; }
 
     .amt-sign { display:none; }
+    .log-date.amt-pill {
+        display:inline-block;
+        padding:2px 10px;
+        border-radius:999px;
+        background:var(--good-bg);
+        color:var(--good);
+        font-size:13px;
+        font-weight:700;
+        white-space:nowrap;
+    }
+    .log-actions .btn.x { margin-left:12px; }
+    .log-main .small, .history-log .small { font-weight:700; color:var(--ink); }
 
     @media (max-width:600px) {
         .log { gap:8px; }
@@ -502,7 +564,7 @@
         .btn { padding:5px 8px; font-size:12px; border-radius:8px; }
         .amt-word { display:none; }
         .amt-sign { display:inline; }
-        .log-main .log-date + .log-date { display:block; margin-left:0; }
+        .log-main .log-date.amt-pill { display:table; margin:3px 0 0; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -532,7 +594,11 @@
                 <div class="credit">Made By Capt Fahad - AI Expert</div>
             </div>
         </div>
-        <button id="viewBtn" class="pill-btn" onclick="toggleView()">History</button>
+        <div class="top-actions">
+            <button id="themeBtn" class="pill-btn" onclick="toggleTheme()"></button>
+            <button id="viewBtn" class="pill-btn" onclick="toggleView()">History</button>
+        </div>
+        <script>updateThemeButton();</script>
     </div>
 
     <div id="appView">
@@ -1075,7 +1141,7 @@ window.render = function () {
                 <div class="log">
                     <span class="log-dot"></span>
                     <div class="log-main">
-                        <div><strong>${escapeHtml(String(log.qty))}</strong><span class="log-date">${escapeHtml(log.date || "")}</span><span class="log-date">Amount: ${logAmount(log, item.price)}</span></div>
+                        <div><strong>${escapeHtml(String(log.qty))}</strong><span class="log-date">${escapeHtml(log.date || "")}</span><span class="log-date amt-pill">Amount: ${logAmount(log, item.price)}</span></div>
                         ${log.comment ? `<div class="small">${escapeHtml(log.comment)}</div>` : ""}
                     </div>
                     <div class="log-actions">
