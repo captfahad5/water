@@ -570,6 +570,62 @@
     @media (prefers-reduced-motion: reduce) {
         * { transition:none !important; }
     }
+
+    /* ---------- header colors ---------- */
+    .card > .card-head { margin:-18px -18px 0; padding:14px 18px; border-radius:24px 24px 0 0; background:var(--hc); color:var(--hf); align-items:center; }
+    .company-card > .company-summary { background:var(--hc); color:var(--hf); }
+    .company-summary .company-total { color:var(--hf); }
+    .company-summary::after { border-color:var(--hf); }
+    .drawer-shade { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.35); opacity:0; visibility:hidden; transition:.3s; }
+    .drawer { position:fixed; top:0; right:0; bottom:0; z-index:81; width:min(300px,85vw); padding:18px; overflow-y:auto; background:var(--surface); box-shadow:var(--shadow); transform:translateX(100%); visibility:hidden; transition:transform .3s ease, visibility .3s; }
+    .palette-open .drawer { transform:none; visibility:visible; }
+    .palette-open .drawer-shade { opacity:1; visibility:visible; }
+    .drawer select { width:100%; margin:12px 0 4px; }
+    .drawer h3 { font-size:15px; margin:16px 0 8px; }
+    .swatches { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+    .swatches button { aspect-ratio:1; padding:0; border-radius:50%; border:2px solid var(--line); }
+    .drawer input[type=color] { width:100%; height:48px; padding:4px; cursor:pointer; }
+    .drawer .wide { width:100%; margin-top:12px; }
+    .pills { display:flex; gap:8px; overflow-x:auto; margin-top:10px; padding:3px; }
+    .pills button { flex:none; padding:8px 14px; border-radius:999px; font-size:14px; background:var(--hc); color:var(--hf); }
+    .pills button[aria-pressed="true"] { box-shadow:0 0 0 3px var(--ink) inset; }
+    .share-btn { width:100%; margin-top:10px; background:var(--surface-2); color:var(--primary-text); }
+    .chart { overflow-x:auto; }
+    .bars { display:flex; align-items:flex-end; gap:10px; margin-top:12px; }
+    .bar { flex:1 0 62px; text-align:center; font-size:12px; }
+    .bar div { margin:4px auto; width:70%; border-radius:8px 8px 0 0; background:var(--primary); }
+    .bar { padding:4px 0; background:none; color:var(--ink); font-weight:500; }
+    .bar[aria-pressed="true"] { background:var(--surface-2); box-shadow:0 0 0 2px var(--primary) inset; }
+    .bar strong, .bar div { display:block; }
+    .bar .rank { display:block; width:20px; margin:0 auto; line-height:20px; border-radius:50%; background:#fff; color:#111; font-weight:700; }
+    .bar div:has(.rank) { min-height:26px; padding-top:3px; box-sizing:border-box; }
+    body:has(.bar[aria-pressed="true"]) { cursor:pointer; min-height:100vh; } /* lets iPhones register taps on empty space */
+    #viewBtn { background:#FFD600; color:#111; border-color:#FFD600; }
+    .sum-row { display:flex; justify-content:space-between; gap:12px; margin-top:8px; }
+    .sum-bar { height:6px; margin-top:4px; border-radius:3px; background:var(--primary); }
+    #summary { display:flow-root; margin-bottom:16px; }
+    .pct { display:inline-block; margin-right:8px; padding:1px 9px; border-radius:999px; font-size:13px; }
+    .pct-note { margin-right:12px; font-size:12px; font-weight:500; }
+    .utility-fields { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+    .utility-fields input { width:100%; margin:0; }
+    /* one line: buttons share the width and shrink to fit */
+    .pills { flex-wrap:nowrap; gap:5px; overflow:hidden; }
+    .pills button { flex:1 1 auto; min-width:0; padding:8px 6px; font-size:clamp(9px, 2.4vw, 14px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    @media (max-width:600px) { /* phones: four buttons per row */
+        .pills { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); }
+        .pills button { font-size:12px; padding:8px 4px; }
+    }
+    /* compact This month card */
+    #summary .card { padding:12px 16px; }
+    #summary h3 { margin:0; font-size:15px; }
+    #summary .sum-row { margin-top:4px; font-size:14px; }
+    #summary .share-btn { margin-top:8px; padding:7px; font-size:13px; }
+    #summary details, #summary p { margin:8px 0 0; font-size:13px; }
+    .month-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .month-head h3 { margin:0; }
+    .month-head select { flex:none; width:auto; min-width:0; margin:0; padding:2px 6px; border-radius:8px; font-size:12px; }
+    .month-average { display:flex; align-items:baseline; gap:8px; width:fit-content; margin-top:-4px; padding-left:10px; border-left:3px solid var(--primary); font-size:13px; font-weight:500; font-style:italic; }
+    .month-average strong { font-size:22px; font-weight:800; font-style:normal; color:var(--primary-text); font-variant-numeric:tabular-nums; }
 </style>
 </head>
 
@@ -595,6 +651,7 @@
             </div>
         </div>
         <div class="top-actions">
+            <button class="pill-btn" onclick="openPalette()" aria-label="Choose header colors">🎨</button>
             <button id="themeBtn" class="pill-btn" onclick="toggleTheme()"></button>
             <button id="viewBtn" class="pill-btn" onclick="toggleView()">History</button>
         </div>
@@ -602,12 +659,16 @@
     </div>
 
     <div id="appView">
+        <div id="summary"></div>
+
         <div class="add-row">
-            <input id="itemName" placeholder="Enter company name" />
-            <button onclick="addItem()">Add company</button>
+            <input id="itemName" placeholder="Enter category (e.g. Groceries)" />
+            <button onclick="addItem()">Add category</button>
         </div>
 
-        <input id="search" class="search" placeholder="Search companies" oninput="render()" />
+        <input id="search" class="search" placeholder="Search categories" oninput="render()" />
+
+        <div id="pills" class="pills"></div>
 
         <div id="list"></div>
     </div>
@@ -618,6 +679,16 @@
 
 
 </div>
+
+<div class="drawer-shade" onclick="closePalette()"></div>
+<aside class="drawer" aria-label="Header colors">
+    <div class="row"><h2>Header colors</h2><button class="pill-btn" onclick="closePalette()" aria-label="Close">✕</button></div>
+    <select id="colorTarget" aria-label="Category to color"></select>
+    <div id="palettes"></div>
+    <h3>Your own color</h3>
+    <input type="color" id="ownColor" value="#0A7A90" aria-label="Pick your own color" onchange="applyColor(this.value)">
+    <button class="pill-btn wide" onclick="applyColor('')">Back to automatic</button>
+</aside>
 
 <div id="toast"><span id="toastMsg"></span><button onclick="undoLast()">Undo</button></div>
 
@@ -676,17 +747,175 @@ let view = "active";
 let editIndex = null;
 let editLogIndex = null;
 let selectedCompany = "all";
-const openCompanies = new Set();
+let pickedId = null;
+let selectedMonth = null;
+const monthKey = date => { const d = parseAppDate(date); return d.getFullYear() * 12 + d.getMonth(); };
 
-onSnapshot(collection(db, "items"), (snap) => {
-    items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+// The entries inside a closed bill, each with an amount. Older ones have none saved, so the bill total is shared by quantity.
+function splitLogs(e) {
+    const logs = e.logs || [];
+    if (!logs.length) return [{ date: e.paidDate, qty: e.totalQty, amount: Number(e.totalAmount || 0) }];
+    const known = logs.filter(hasAmount).reduce((a, l) => a + l.amount, 0);
+    const qty = logs.filter(l => !hasAmount(l)).reduce((a, l) => a + Number(l.qty || 0), 0);
+    return logs.map(l => hasAmount(l) ? l : { ...l, amount: qty ? Math.round((Number(e.totalAmount || 0) - known) * Number(l.qty || 0) / qty * 100) / 100 : 0 });
+}
+
+// A bill cut down to the chosen month, or null if it has nothing in that month
+function forMonth(e) {
+    if (selectedMonth === null) return e;
+    const logs = splitLogs(e).filter(l => monthKey(l.date) === selectedMonth);
+    if (!logs.length) return null;
+    return { ...e, logs, totalQty: logs.reduce((a, l) => a + Number(l.qty || 0), 0), totalAmount: logs.reduce((a, l) => a + l.amount, 0) };
+}
+window.pickMonth = function (k) {
+    selectedMonth = selectedMonth === k ? null : k;
+    renderHistory();
+};
+// Monthly budget (kept on this device), spending by category and missing bills
+function renderSummary() {
+    const d = new Date(), now = d.getFullYear() * 12 + d.getMonth();
+    const spent = {}, before = new Set();
+    let lastTotal = 0;
+    const add = (name, date, amount) => {
+        const k = monthKey(date);
+        if (k === now) spent[name] = (spent[name] || 0) + amount;
+        if (k === now - 1) { before.add(name); lastTotal += amount; }
+    };
+    items.forEach(x => (x.logs || []).forEach(l => add(x.name, l.date, logAmount(l, x.price))));
+    Object.entries(history || {}).forEach(([name, list]) => list.flatMap(splitLogs).forEach(l => add(name, l.date, l.amount)));
+
+    const round = n => Math.round(n * 100) / 100;
+    const total = round(Object.values(spent).reduce((a, b) => a + b, 0));
+    let budget = 0;
+    try { budget = Number(localStorage.getItem("monthlyBudget")) || 0; } catch (e) {}
+    const left = round(budget - total);
+    const rows = Object.entries(spent).sort((a, b) => b[1] - a[1]).map(([name, v]) => `
+        <div class="sum-row"><span>${escapeHtml(name)}</span><strong>${round(v)}</strong></div>
+        <div class="sum-bar" style="width:${total > 0 ? v / total * 100 : 0}%"></div>`).join("");
+    const missing = [...before].filter(name => !(name in spent));
+
+    // Share of the budget used: green below 70, orange from 70, red from 90
+    const pct = budget ? Math.round(total / budget * 100) : null;
+    const tone = pct >= 90 ? "background:#DC2626;color:#fff" : pct >= 70 ? "background:#F59E0B;color:#111" : "background:#22C55E;color:#111";
+    const badge = budget ? `<em class="pct-note">(${pct}%)</em>` : "";
+
+    // This month against the whole of last month; hidden when last month has no records
+    const change = round(total - lastTotal);
+    const lastName = new Date(d.getFullYear(), d.getMonth() - 1).toLocaleString("en", { month: "long" });
+    const compare = !before.size ? "" : `<p class="compare">${change ? `${Math.abs(change).toLocaleString("en")} Rs ${change > 0 ? "more" : "less"} than ${lastName}` : `Same as ${lastName}`}</p>`;
+
+    document.getElementById("summary").innerHTML = `
+        <div class="card">
+            <h3>This month</h3>
+            <div class="sum-row"><span>Spent</span><strong>${badge}${total}</strong></div>
+            ${budget ? `<div class="sum-row"><span>${left < 0 ? "Over budget by" : "Remaining"}</span><strong><span class="pct" style="margin:0;${tone}">${Math.abs(left)}</span></strong></div>` : ""}
+            ${compare}
+            <button class="share-btn" onclick="setBudget()">${budget ? `Budget: ${budget} (change)` : "Set monthly budget"}</button>
+            ${rows ? `<details><summary>Spending by category</summary>${rows}</details>` : ""}
+            ${missing.length ? `<p><strong>Not recorded yet this month:</strong> ${missing.map(escapeHtml).join(", ")}</p>` : ""}
+        </div>`;
+}
+window.setBudget = function () {
+    const v = prompt("Monthly budget:");
+    if (v === null) return;
+    if (isNaN(v) || Number(v) < 0) return alert("Invalid amount");
+    try { localStorage.setItem("monthlyBudget", Number(v)); } catch (e) { alert("Could not save the budget"); }
+    renderSummary();
+};
+
+const openCompanies = new Set();
+const UTILITIES = ["Electricity", "Water", "Gas"];
+const HOUSEHOLD = "House bills";
+const drafts = {}; // amounts typed but not yet saved
+
+window.setDraft = (id, v) => { drafts[id] = v; };
+// Saves every filled box as its own entry in the one Household bills card
+window.saveUtility = function (id) {
+    const item = items.find(x => x.id === id);
+    if (!item) return;
+    const filled = UTILITIES.map(name => ({ name, text: (drafts[name] || "").replaceAll(",", "").trim() })).filter(x => x.text);
+    if (!filled.length || filled.some(x => !(Number(x.text) > 0 && Number.isFinite(Number(x.text))))) return alert("Type a valid bill amount");
+    const date = formatDate();
+    const added = filled.map(x => ({ qty: 1, date, comment: x.name, amount: Number(x.text) }));
+    UTILITIES.forEach(name => delete drafts[name]);
+    send(updateDoc(doc(db, "items", id), { logs: [...(item.logs || []), ...added] }));
+};
+
+// Tapping empty space clears the chosen month, so the grand total comes back
+document.addEventListener("click", e => {
+    if (view !== "history" || selectedMonth === null) return;
+    if (e.target.closest("button, select, summary, .company-card, .modal, .drawer, .drawer-shade, #toast")) return;
+    selectedMonth = null;
+    renderHistory();
+});
+
+let drawn = false;
+onSnapshot(collection(db, "items"), { includeMetadataChanges: true }, (snap) => {
+    items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+    // Create the Household bills card once, and clear away the three empty cards an earlier version made
+    if (!snap.metadata.fromCache) {
+        const card = items.find(x => x.id === "household-bills");
+        if (card && card.name === "Household bills") send(updateDoc(doc(db, "items", card.id), { name: HOUSEHOLD })); // shorter name, entries kept
+        else if (!card && !items.some(x => x.name === HOUSEHOLD))
+            send(setDoc(doc(db, "items", "household-bills"), { name: HOUSEHOLD, price: 0, order: -1, logs: [] }));
+        items.filter(x => UTILITIES.some(n => x.id === "utility-" + n.toLowerCase()) && !(x.logs || []).length)
+            .forEach(x => send(deleteDoc(doc(db, "items", x.id))));
+    }
+    if (drawn && !snap.docChanges().length) return; // nothing to redraw, so typing is not interrupted
+    drawn = true;
     render();
+    renderSummary();
+    if (view === "history") renderHistory();
 });
 
 onSnapshot(doc(db, "history", "main"), (snap) => {
     history = snap.exists() ? snap.data() : {};
+    renderSummary();
     if (view === "history") renderHistory();
 });
+
+const PALETTES = {
+    Ocean: ["#0B8AA1", "#1D4ED8", "#0F766E", "#1E3A5F", "#38BDF8"],
+    Sunset: ["#E4572E", "#F59E0B", "#DB2777", "#B91C1C", "#FB7185"],
+    Garden: ["#15803D", "#65A30D", "#7C3AED", "#A16207", "#334155"],
+    Pastel: ["#BAE6FD", "#BBF7D0", "#FDE68A", "#FBCFE8", "#DDD6FE"]
+};
+const AUTO = ["#0B8AA1", "#7C3AED", "#E4572E", "#15803D", "#DB2777", "#1D4ED8", "#A16207", "#334155"];
+
+// Sets the header color and picks dark or white text so it stays readable
+function headStyle(name, item = items.find(x => x.name === name)) {
+    const key = item ? item.id : name;
+    const sum = [...String(key)].reduce((a, c) => a + c.charCodeAt(0), 0);
+    const color = /^#[0-9a-f]{6}$/i.test(item?.color) ? item.color : AUTO[sum % AUTO.length];
+    const [r, g, b] = [1, 3, 5].map(n => parseInt(color.slice(n, n + 2), 16));
+    const text = r * .299 + g * .587 + b * .114 > 150 ? "#0B2430" : "#FFFFFF";
+    return `--hc:${color};--hf:${text}`;
+}
+
+document.getElementById("palettes").innerHTML = Object.entries(PALETTES).map(([name, colors]) => `
+    <h3>${name}</h3>
+    <div class="swatches">${colors.map(c => `<button style="background:${c}" onclick="applyColor('${c}')" aria-label="${name} ${c}"></button>`).join("")}</div>
+`).join("");
+
+window.openPalette = function () {
+    const select = document.getElementById("colorTarget");
+    const last = select.value;
+    select.innerHTML = `<option value="all">All categories</option>` +
+        items.map(x => `<option value="${x.id}">${escapeHtml(x.name || "")}</option>`).join("");
+    if (items.some(x => x.id === last)) select.value = last;
+    document.body.classList.add("palette-open");
+};
+
+window.closePalette = () => document.body.classList.remove("palette-open");
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePalette(); });
+
+window.applyColor = function (color) {
+    const target = document.getElementById("colorTarget").value;
+    items.filter(x => target === "all" || x.id === target)
+        .forEach(x => send(updateDoc(doc(db, "items", x.id), { color })));
+    closePalette();
+};
 
 function formatDate(d = new Date()) {
     const m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -736,10 +965,24 @@ window.addItem = async function () {
     send(addDoc(collection(db, "items"), {
         name,
         price: 150,
+        order: Date.now(),
         logs: []
     }));
 
     document.getElementById("itemName").value = "";
+};
+
+// Move a company one place up (-1) or down (+1); the order is saved for all devices
+window.moveCompany = function (i, step) {
+    const k = i + step;
+    if (k < 0 || k >= items.length) return;
+
+    const list = [...items];
+    [list[i], list[k]] = [list[k], list[i]];
+
+    const batch = writeBatch(db);
+    list.forEach((item, pos) => batch.update(doc(db, "items", item.id), { order: pos }));
+    send(batch.commit());
 };
 
 window.logEntry = async function (i) {
@@ -781,7 +1024,7 @@ window.quickLog = async function (id, qty) {
     send(updateDoc(doc(db, "items", id), { logs }));
 
     lastAdded = { id, qty: entry.qty, date: entry.date };
-    showToast(`${qty} unit${qty > 1 ? "s" : ""} added to ${item.name}`);
+    showToast(`${qty} item${qty > 1 ? "s" : ""} added to ${item.name}`);
 };
 
 window.undoLast = async function () {
@@ -831,7 +1074,7 @@ window.editComment = async function (i, j) {
 window.editAmount = async function (i, j) {
     const item = items[i];
     const log = item.logs[j];
-    const input = prompt("Enter amount (leave empty to use the price per unit):", logAmount(log, item.price));
+    const input = prompt("Enter amount (leave empty to use the price per item):", logAmount(log, item.price));
 
     if (input === null) return;
 
@@ -884,7 +1127,7 @@ window.payCompany = async function (i) {
 };
 
 window.deleteCompany = async function (i) {
-    if (!confirm("Delete Company?")) return;
+    if (!confirm("Delete category?")) return;
     send(deleteDoc(doc(db, "items", items[i].id)));
 };
 
@@ -953,6 +1196,8 @@ window.changeFilter = function () {
 };
 
 window.resetHistoryFilter = function () {
+    chartYear = null;
+    selectedMonth = null;
     selectedCompany = "all";
     renderHistory();
 };
@@ -962,7 +1207,7 @@ window.updateHistoryFilterOptions = function () {
     if (!filter) return;
 
     const companies = Object.keys(history || {});
-    filter.innerHTML = `<option value="all">All Companies</option>`;
+    filter.innerHTML = `<option value="all">All categories</option>`;
 
     companies.forEach((company) => {
         filter.innerHTML += `<option value="${escapeHtml(company)}">${escapeHtml(company)}</option>`;
@@ -1004,6 +1249,65 @@ window.deleteHistoryCompany = async function (company) {
     renderHistory();
 };
 
+// Builds the bill text and opens the phone's share menu, or WhatsApp if there is none
+function sendBill(name, logs, title) {
+    const lines = [...logs]
+        .sort((a, b) => parseAppDate(a.date) - parseAppDate(b.date))
+        .map(l => `${l.date || ""}: ${l.qty} item(s) = ${l.amount}${l.comment ? ` (${l.comment})` : ""}`);
+    const qty = logs.reduce((a, l) => a + Number(l.qty || 0), 0);
+    const total = logs.reduce((a, l) => a + Number(l.amount || 0), 0);
+    const text = [`${name} - ${title}`, "", ...lines, "", `Total items: ${qty}`, `Total amount: ${total}`].join("\n");
+
+    // Opens a WhatsApp chat with this number (92 is Pakistan, replacing the leading 0)
+    window.open("https://wa.me/923348591323?text=" + encodeURIComponent(text), "_blank");
+}
+
+window.shareBill = function (i) {
+    const item = items[i];
+    const logs = item.logs || [];
+    if (!logs.length) return alert("No entries to share");
+    sendBill(item.name, logs.map(l => ({ ...l, amount: logAmount(l, item.price) })), "Bill");
+};
+
+window.shareEntry = function (company, idx) {
+    const entry = history[company][idx];
+    sendBill(company, splitLogs(forMonth(entry)), `Recorded on ${entry.paidDate}`);
+};
+
+// Amount for each of the last 12 months, by the date of each entry
+let chartYear = null; // null follows the current year, so a new year is picked up by itself
+window.pickYear = function (y) {
+    chartYear = y === new Date().getFullYear() ? null : y;
+    selectedMonth = null;
+    renderHistory();
+};
+
+function monthChart(entries) {
+    const months = {};
+    entries.flatMap(splitLogs).forEach(l => {
+        const key = monthKey(l.date);
+        months[key] = (months[key] || 0) + l.amount;
+    });
+    const keys = Object.keys(months).map(Number).sort((a, b) => a - b);
+    if (!keys.length) return "";
+    const thisYear = new Date().getFullYear();
+    const years = [...new Set([thisYear, ...keys.map(k => Math.floor(k / 12))])].sort((a, b) => b - a);
+    const year = years.includes(chartYear) ? chartYear : thisYear;
+    const shown = keys.filter(k => Math.floor(k / 12) === year);
+    // Only months with records count towards the average
+    const average = shown.length ? Math.round(shown.reduce((a, k) => a + months[k], 0) / shown.length) : 0;
+    const max = Math.max(...shown.map(k => months[k]), 1);
+    // The three highest amounts get 1, 2 and 3; equal months share a number
+    const top = [...new Set(shown.map(k => months[k]))].filter(v => v > 0).sort((a, b) => b - a).slice(0, 3);
+    return `<div class="card chart"><div class="month-head"><h3>By month</h3>
+        <select aria-label="Year" onchange="pickYear(Number(this.value))">${years.map(y => `<option ${y === year ? "selected" : ""}>${y}</option>`).join("")}</select></div>
+        <div class="month-average">Average <strong>${average.toLocaleString("en")} Rs</strong></div><div class="bars">${shown.map(k => `
+        <button class="bar" aria-pressed="${k === selectedMonth}" onclick="pickMonth(${k})"><strong>${months[k]}</strong>
+            <div style="height:${Math.round(months[k] / max * 120)}px${months[k] === max ? ";background:#DC2626" : ""}">${top.includes(months[k]) ? `<span class="rank">${top.indexOf(months[k]) + 1}</span>` : ""}</div>
+            ${new Date(Math.floor(k / 12), k % 12).toLocaleString("en", { month: "short" })} ${String(Math.floor(k / 12)).slice(2)}
+        </button>`).join("")}</div></div>`;
+}
+
 window.renderHistory = function () {
     const div = document.getElementById("historyView");
     const data = history || {};
@@ -1017,7 +1321,7 @@ window.renderHistory = function () {
 
         <div style="margin-bottom:10px;">
             <select id="historyFilter" onchange="changeFilter()" style="width:100%;">
-                <option value="all">All Companies</option>
+                <option value="all">All categories</option>
             </select>
         </div>
     `;
@@ -1038,9 +1342,11 @@ window.renderHistory = function () {
         return;
     }
 
+    if (!visibleCompanies.some(c => (data[c] || []).some(forMonth))) selectedMonth = null;
+
     let grandQty = 0, grandAmount = 0;
     visibleCompanies.forEach((company) => {
-        (data[company] || []).forEach((e) => {
+        (data[company] || []).map(forMonth).filter(Boolean).forEach((e) => {
             grandQty += Number(e.totalQty || 0);
             grandAmount += Number(e.totalAmount || 0);
         });
@@ -1053,16 +1359,21 @@ window.renderHistory = function () {
         </div>
     `;
 
+    html += monthChart(visibleCompanies.flatMap(c => data[c] || []));
+
     visibleCompanies.forEach((company) => {
         const safeCompany = JSON.stringify(company);
         const entries = data[company] || [];
+        const shown = entries.map(forMonth).filter(Boolean);
+        if (selectedMonth !== null && !shown.length) return;
 
-        const companyQty = entries.reduce((a, e) => a + Number(e.totalQty || 0), 0);
-        const companyAmount = entries.reduce((a, e) => a + Number(e.totalAmount || 0), 0);
-        const isOpen = openCompanies.has(company) ? "open" : "";
+        const companyQty = shown.reduce((a, e) => a + Number(e.totalQty || 0), 0);
+        const companyAmount = shown.reduce((a, e) => a + Number(e.totalAmount || 0), 0);
+        const isOpen = selectedMonth !== null || openCompanies.has(company) ? "open" : "";
 
         const entriesHtml = entries
-            .map((entry, idx) => ({ entry, idx }))
+            .map((entry, idx) => ({ entry: forMonth(entry), idx }))
+            .filter(({ entry }) => entry)
             .sort((a, b) => parseAppDate(b.entry.paidDate) - parseAppDate(a.entry.paidDate))
             .map(({ entry, idx }) => {
                 const safeLogs = Array.isArray(entry.logs) ? entry.logs : [];
@@ -1071,19 +1382,20 @@ window.renderHistory = function () {
                     <div class="entry-box">
                         <div class="row">
                             <div class="history-date">${escapeHtml(entry.paidDate || "")}</div>
-                            <button style="background:#ef4444" onclick='deleteHistoryEntry(${safeCompany}, ${idx})'>
+                            <button ${selectedMonth !== null ? "hidden" : ""} style="background:#ef4444" onclick='deleteHistoryEntry(${safeCompany}, ${idx})'>
                                 Delete
                             </button>
                         </div>
 
                         <div class="entry-qty">Qty: ${Number(entry.totalQty || 0)}</div>
                         <div class="entry-amount">Amount: ${Number(entry.totalAmount || 0)}</div>
+                        <button class="share-btn" onclick="shareEntry(${escapeHtml(safeCompany).replaceAll("'", "&#39;")}, ${idx})">Share bill</button>
 
                         <details>
                             <summary>View Dates (${safeLogs.length})</summary>
                             ${
                                 safeLogs.length
-                                    ? safeLogs.map(log => `
+                                    ? [...safeLogs].reverse().sort((a, b) => parseAppDate(b.date) - parseAppDate(a.date)).map(log => `
                                         <div class="history-log">
                                             <div>${escapeHtml(String(log.qty))} - ${escapeHtml(log.date || "")}${hasAmount(log) ? ` - Amount: ${log.amount}` : ""}</div>
                                             ${log.comment ? `<div class="small">${escapeHtml(log.comment)}</div>` : ""}
@@ -1098,13 +1410,13 @@ window.renderHistory = function () {
 
         html += `
             <details class="card company-card" data-company="${escapeHtml(company)}" ${isOpen}>
-                <summary class="company-summary">
+                <summary class="company-summary" style="${escapeHtml(headStyle(company))}">
                     <span class="company-name">${escapeHtml(company)}</span>
                     <span class="company-total">Qty: ${companyQty} | Amount: ${companyAmount}</span>
                 </summary>
-                <div class="row" style="justify-content:flex-end;">
+                <div class="row" style="justify-content:flex-end;${selectedMonth !== null ? "display:none;" : ""}">
                     <button style="background:red" onclick='deleteHistoryCompany(${safeCompany})'>
-                        Delete Company
+                        Delete category
                     </button>
                 </div>
                 ${entriesHtml}
@@ -1117,27 +1429,45 @@ window.renderHistory = function () {
     div.querySelectorAll("details.company-card").forEach((d) => {
         d.addEventListener("toggle", () => {
             const name = d.dataset.company;
+            if (selectedMonth !== null) return;
             if (d.open) openCompanies.add(name);
             else openCompanies.delete(name);
         });
     });
 };
 
+window.pickCompany = function (id) {
+    pickedId = id;
+    document.getElementById("search").value = "";
+    render();
+};
+
 window.render = function () {
+    if (!items.some(x => x.id === pickedId)) pickedId = null;
+    const pills = document.getElementById("pills");
+    const scroll = pills.scrollLeft;
+    pills.innerHTML = [{ id: null, name: "All" }, ...items].map(x => `
+        <button style="${x.id ? headStyle(x.name, x) : "--hc:var(--surface-2);--hf:var(--ink)"}" aria-pressed="${x.id === pickedId}" onclick="pickCompany(${x.id ? `'${x.id}'` : null})">${escapeHtml(x.name || "")}</button>
+    `).join("");
+    pills.scrollLeft = scroll;
     const list = document.getElementById("list");
     const search = document.getElementById("search").value.toLowerCase();
 
     list.innerHTML = "";
 
     items
-        .filter(item => (item.name || "").toLowerCase().includes(search))
+        .filter(item => (item.name || "").toLowerCase().includes(search) && (search || !pickedId || item.id === pickedId))
         .forEach((item) => {
             const i = items.indexOf(item);
             const logs = item.logs || [];
             const totalQty = logs.reduce((a, b) => a + Number(b.qty || 0), 0);
             const totalAmount = logs.reduce((a, b) => a + logAmount(b, item.price), 0);
 
-            const logsHtml = logs.map((log, j) => `
+            // Newest date on top; j stays the saved position so the buttons edit the right entry
+            const logsHtml = logs
+                .map((log, j) => ({ log, j }))
+                .sort((a, b) => parseAppDate(b.log.date) - parseAppDate(a.log.date) || b.j - a.j)
+                .map(({ log, j }) => `
                 <div class="log">
                     <span class="log-dot"></span>
                     <div class="log-main">
@@ -1153,11 +1483,19 @@ window.render = function () {
                 </div>
             `).join("");
 
+            const isUtility = item.id === "household-bills" || item.name === HOUSEHOLD;
+
             list.innerHTML += `
                 <div class="card">
-                    <div class="card-head">
+                    <div class="card-head" style="${headStyle(item.name, item)}">
                         <h2>${escapeHtml(item.name || "")}</h2>
-                        <button class="price-chip" onclick="editPrice(${i})" title="Edit price">${Number(item.price || 0)} per unit &nbsp;✎</button>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                            ${isUtility ? "" : `<button class="price-chip" onclick="editPrice(${i})" title="Edit price">${Number(item.price || 0)} per item &nbsp;✎</button>`}
+                            ${search || pickedId ? "" : `
+                                <button class="btn" onclick="moveCompany(${i},-1)" aria-label="Move company up" ${i === 0 ? 'disabled style="opacity:.35"' : ""}>▲</button>
+                                <button class="btn" onclick="moveCompany(${i},1)" aria-label="Move company down" ${i === items.length - 1 ? 'disabled style="opacity:.35"' : ""}>▼</button>
+                            `}
+                        </div>
                     </div>
 
                     <div class="stats">
@@ -1165,15 +1503,22 @@ window.render = function () {
                         <div class="stat"><span class="stat-label">Amount</span><span class="stat-value">${totalAmount}</span></div>
                     </div>
 
-                    <div class="quick-row">
-                        <button class="qbtn" onclick="quickLog('${item.id}', 1)"><span class="qnum">1</span><span class="qlbl">unit</span></button>
-                        <button class="qbtn" onclick="quickLog('${item.id}', 2)"><span class="qnum">2</span><span class="qlbl">units</span></button>
-                        <button class="qbtn" onclick="quickLog('${item.id}', 3)"><span class="qnum">3</span><span class="qlbl">units</span></button>
-                        <button class="qbtn other" onclick="logEntry(${i})"><span class="qnum">+</span><span class="qlbl">other</span></button>
+                    ${isUtility ? `<div class="utility-fields">
+                    ${UTILITIES.map(name => `<div class="add-row">
+                        <input type="text" inputmode="decimal" placeholder="${name} amount" aria-label="${name} amount" value="${escapeHtml(drafts[name] || "")}" oninput="setDraft('${name}', this.value)" />
+                    </div>`).join("")}
                     </div>
+                    <button class="share-btn" onclick="saveUtility('${item.id}')">Save</button>` : `<div class="quick-row">
+                        <button class="qbtn" onclick="quickLog('${item.id}', 1)"><span class="qnum">1</span><span class="qlbl">item</span></button>
+                        <button class="qbtn" onclick="quickLog('${item.id}', 2)"><span class="qnum">2</span><span class="qlbl">items</span></button>
+                        <button class="qbtn" onclick="quickLog('${item.id}', 3)"><span class="qnum">3</span><span class="qlbl">items</span></button>
+                        <button class="qbtn other" onclick="logEntry(${i})"><span class="qnum">+</span><span class="qlbl">other</span></button>
+                    </div>`}
+
+                    <button class="share-btn" onclick="shareBill(${i})">Share bill</button>
 
                     <div class="actions">
-                        <button class="paid-btn" onclick="payCompany(${i})">Mark as paid</button>
+                        <button class="paid-btn" onclick="payCompany(${i})">Move to history</button>
                         <button class="danger-ghost" onclick="deleteCompany(${i})">Delete</button>
                     </div>
 
@@ -1184,7 +1529,7 @@ window.render = function () {
 
     if (!list.innerHTML.trim()) {
         list.innerHTML = `<div class="empty">${
-            items.length ? "No company matches your search." : "No companies yet. Add your first one above."
+            items.length ? "No category matches your search." : "No categories yet. Add your first one above."
         }</div>`;
     }
 };
