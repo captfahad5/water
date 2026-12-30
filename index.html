@@ -626,6 +626,31 @@
     .month-head select { flex:none; width:auto; min-width:0; margin:0; padding:2px 6px; border-radius:8px; font-size:12px; }
     .month-average { display:flex; align-items:baseline; gap:8px; width:fit-content; margin-top:-4px; padding-left:10px; border-left:3px solid var(--primary); font-size:13px; font-weight:500; font-style:italic; }
     .month-average strong { font-size:22px; font-weight:800; font-style:normal; color:var(--primary-text); font-variant-numeric:tabular-nums; }
+    .history-tools { display:flex; gap:8px; margin:0 0 8px; }
+    .history-tools button { flex:1; }
+    .history-tools button:disabled { opacity:.4; }
+    #lastBar { display:block; width:100%; margin:0 0 12px; padding:10px 12px; text-align:left; font:inherit; font-weight:700; border:2px solid #E0A100; border-radius:12px; background:#FFF3C4; color:#3D2C00; }
+    #lastBar[hidden] { display:none; }
+    .log.marked { background:#FFF3C4; color:#3D2C00; border-radius:10px; padding-left:8px; padding-right:8px; outline:2px solid #E0A100; }
+    .log.marked .log-date, .log.marked .small { color:#3D2C00; }
+    .card.marked { outline:3px solid #E0A100; }
+    .stickybar { position:sticky; top:0; z-index:50; margin:0 -16px 12px; padding:calc(8px + env(safe-area-inset-top, 0px)) 16px 8px; background:var(--bg); border-bottom:1.5px solid var(--line); }
+    .stickybar .topbar { margin-bottom:8px; }
+    .stickybar .history-tools { margin:0; }
+    #toast { top:auto; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); }
+    .stickybar .topbar { flex-wrap:wrap; margin-bottom:0; row-gap:8px; }
+    .stickybar .top-actions { margin-left:auto; gap:6px; }
+    .icon-btn { min-width:38px; padding-left:8px; padding-right:8px; font-size:20px; line-height:1; }
+    .icon-btn:disabled { opacity:.35; }
+    .log.marked .log-date.amt-pill { background:#14532D; color:#FFFFFF; }
+    @media print {
+        * { -webkit-print-color-adjust:exact; print-color-adjust:exact; box-shadow:none !important; }
+        body { background:#fff; padding:0; }
+        .stickybar { position:static; background:none; }
+        .top-actions, #lastBar, .add-row, .search, .pills, .quick-row, .share-btn, .actions, .log-actions, .price-chip, .card-head button, #toast, .drawer, .drawer-shade, .modal, #historyView button, #historyView select, .utility-fields { display:none !important; }
+        .log, #summary .card { break-inside:avoid; }
+        .log.marked, .card.marked { outline:none; background:none; }
+    }
 </style>
 </head>
 
@@ -633,6 +658,7 @@
 
 <div class="container">
 
+    <div class="stickybar">
     <div class="topbar">
         <div class="brand">
             <svg width="30" height="36" viewBox="0 0 30 36" aria-hidden="true">
@@ -651,12 +677,19 @@
             </div>
         </div>
         <div class="top-actions">
+            <button id="undoBtn" class="pill-btn icon-btn" onclick="undo()" aria-label="Undo" title="Undo" disabled>↶</button>
+            <button id="redoBtn" class="pill-btn icon-btn" onclick="redo()" aria-label="Redo" title="Redo" disabled>↷</button>
             <button class="pill-btn" onclick="openPalette()" aria-label="Choose header colors">🎨</button>
             <button id="themeBtn" class="pill-btn" onclick="toggleTheme()"></button>
+            <button id="camBtn" class="pill-btn icon-btn" onclick="takeShot()" aria-label="Save full screenshot" title="Save full screenshot">📷</button>
+            <button class="pill-btn icon-btn" onclick="exportPdf()" aria-label="Export as PDF" title="Export as PDF">PDF</button>
             <button id="viewBtn" class="pill-btn" onclick="toggleView()">History</button>
         </div>
         <script>updateThemeButton();</script>
     </div>
+
+    </div>
+    <button id="lastBar" onclick="showLast()" hidden></button>
 
     <div id="appView">
         <div id="summary"></div>
@@ -690,7 +723,7 @@
     <button class="pill-btn wide" onclick="applyColor('')">Back to automatic</button>
 </aside>
 
-<div id="toast"><span id="toastMsg"></span><button onclick="undoLast()">Undo</button></div>
+<div id="toast"><span id="toastMsg"></span><button onclick="undo()">Undo</button></div>
 
 <div class="modal" id="dateModal" onclick="closeModalOutside(event)">
     <div class="modal-box" onclick="event.stopPropagation()">
@@ -707,15 +740,15 @@ import {
     initializeFirestore,
     persistentLocalCache,
     persistentMultipleTabManager,
-    writeBatch,
-    arrayUnion,
+    writeBatch as _writeBatch,
+    arrayUnion, arrayRemove,
     collection,
-    addDoc,
+    addDoc as _addDoc,
     onSnapshot,
-    updateDoc,
-    deleteDoc,
+    updateDoc as _updateDoc,
+    deleteDoc as _deleteDoc,
     doc,
-    setDoc
+    setDoc as _setDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -740,6 +773,150 @@ function send(write) {
         alert("Could not save: " + err.message);
     });
 }
+
+
+// ---- Undo / redo and "last change" highlight ----
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const clone = v => v === undefined ? null : JSON.parse(JSON.stringify(v));
+const same = (a, b) => { const n = v => JSON.stringify(v ?? null, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x); return n(a) === n(b); };
+const saved = {};          // latest copy of every document, keyed by path
+let undoStack = load("undoStack", []), redoStack = load("redoStack", []), mark = load("lastMark", null);
+let step = null, silent = false;
+
+// All writes made by one tap become one undo step
+function note(op) {
+    if (silent) return;
+    if (!step) {
+        step = [];
+        queueMicrotask(() => {
+            undoStack = [...undoStack, step].slice(-30);
+            redoStack = [];
+            setMark(step, "");
+            step = null;
+        });
+    }
+    step.push(op);
+}
+function change(path, type, data) {
+    const before = clone(saved[path]);
+    let after = type === "delete" ? null : type === "set" ? clone(data) : { ...before, ...clone(data) };
+    saved[path] = after;
+    note({ path, before, after: clone(after), keys: type === "update" ? Object.keys(data) : null });
+}
+const addDoc = (col, data) => { const r = doc(col); change(r.path, "set", data); return _setDoc(r, data); };
+const setDoc = (r, data) => { change(r.path, "set", data); return _setDoc(r, data); };
+const updateDoc = (r, data) => { change(r.path, "update", data); return _updateDoc(r, data); };
+const deleteDoc = r => { change(r.path, "delete"); return _deleteDoc(r); };
+function writeBatch(database) {
+    const b = _writeBatch(database);
+    return {
+        update: (r, data) => { change(r.path, "update", data); b.update(r, data); },
+        // Move to history: remember just the one bill that was added
+        addBill: (r, name, entry) => {
+            const h = saved[r.path] || {};
+            saved[r.path] = { ...h, [name]: [...(h[name] || []), clone(entry)] };
+            note({ path: r.path, name, entry: clone(entry) });
+            b.set(r, { [name]: arrayUnion(entry) }, { merge: true });
+        },
+        commit: () => b.commit()
+    };
+}
+
+// Refuse if the data has changed since (for example on another phone)
+function canApply(op, back) {
+    const now = saved[op.path];
+    if (op.entry) return (now?.[op.name] || []).some(e => same(e, op.entry)) === back;
+    const from = back ? op.after : op.before;
+    if (op.keys) return !!now && op.keys.every(k => same(now[k], from?.[k]));
+    return same(now, from);
+}
+function applyOp(b, op, back) {
+    const r = doc(db, ...op.path.split("/"));
+    if (op.entry) {
+        const list = saved[op.path]?.[op.name] || [];
+        saved[op.path] = { ...saved[op.path], [op.name]: back ? list.filter(e => !same(e, op.entry)) : [...list, op.entry] };
+        b.set(r, { [op.name]: back ? arrayRemove(op.entry) : arrayUnion(op.entry) }, { merge: true });
+        return;
+    }
+    const to = back ? op.before : op.after;
+    if (to === null) b.delete(r);
+    else if (op.keys) {
+        const data = Object.fromEntries(op.keys.map(k => [k, to[k] ?? ""]));
+        b.update(r, data);
+    } else b.set(r, to);
+    saved[op.path] = clone(to);
+}
+function travel(back) {
+    const from = back ? undoStack : redoStack;
+    const ops = from[from.length - 1];
+    if (!ops) return;
+    if (!ops.every(op => canApply(op, back))) {
+        alert("This can't be " + (back ? "undone" : "redone") + " because the data has changed since.");
+        from.pop();
+        return paintMark();
+    }
+    from.pop();
+    (back ? redoStack : undoStack).push(ops);
+    const b = _writeBatch(db);
+    (back ? [...ops].reverse() : ops).forEach(op => applyOp(b, op, back));
+    send(b.commit());
+    document.getElementById("toast").style.display = "none";
+    setMark(ops, back ? "Undone: " : "Redone: ", back);
+}
+window.undo = () => travel(true);
+window.redo = () => travel(false);
+
+// Work out which card and which entry a step touched
+function setMark(ops, prefix, back) {
+    const op = ops[0];
+    let id = null, log = null, what = "change";
+    if (op.entry) {
+        const item = Object.entries(saved).find(([p, v]) => p.startsWith("items/") && v?.name === op.name);
+        id = item ? item[0].split("/")[1] : null;
+        what = op.name + " moved to history";
+    } else if (op.path.startsWith("history/")) {
+        what = "history entry deleted";
+    } else {
+        id = op.path.split("/")[1];
+        const was = back ? op.after : op.before, now = back ? op.before : op.after;
+        const name = (now || was)?.name || "Category";
+        const left = [...(was?.logs || [])];
+        const fresh = (now?.logs || []).filter(l => { const k = left.findIndex(x => same(x, l)); if (k < 0) return true; left.splice(k, 1); return false; });
+        log = fresh[fresh.length - 1] || null;
+        what = !now ? name + " deleted" : !was ? name + " added"
+            : log ? name + ", " + log.qty + " on " + log.date + (left.length ? " edited" : " added")
+            : left.length ? name + ", entry removed" : name + " updated";
+    }
+    mark = { id, log, text: prefix + what, at: Date.now() };
+    keep("lastMark", mark);
+    keep("undoStack", undoStack);
+    keep("redoStack", redoStack);
+    render();
+}
+function paintMark() {
+    document.getElementById("undoBtn").disabled = !undoStack.length;
+    document.getElementById("redoBtn").disabled = !redoStack.length;
+    const bar = document.getElementById("lastBar");
+    bar.hidden = !mark;
+    if (!mark) return;
+    bar.textContent = "Last change: " + mark.text + " (" + new Date(mark.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + ")";
+    document.querySelectorAll(".marked").forEach(e => e.classList.remove("marked"));
+    const card = document.querySelector(`#list .card[data-id="${mark.id}"]`);
+    if (!card) return;
+    const logs = items.find(x => x.id === mark.id)?.logs || [];
+    let j = logs.length - 1;
+    while (j >= 0 && !same(logs[j], mark.log)) j--;
+    (card.querySelector(`.log[data-j="${j}"]`) || card).classList.add("marked");
+}
+window.showLast = function () {
+    if (!mark) return;
+    if (view === "history") toggleView();
+    pickedId = null;
+    document.getElementById("search").value = "";
+    render();
+    document.querySelector(".marked")?.scrollIntoView({ behavior: "smooth", block: "center" });
+};
 
 let items = [];
 let history = {};
@@ -854,6 +1031,9 @@ onSnapshot(collection(db, "items"), { includeMetadataChanges: true }, (snap) => 
     items = snap.docs.map(d => ({ id: d.id, ...d.data() }))
         .sort((a, b) => (a.order || 0) - (b.order || 0));
     // Create the Household bills card once, and clear away the three empty cards an earlier version made
+    snap.docs.forEach(d => saved["items/" + d.id] = clone(d.data()));
+    snap.docChanges().filter(c => c.type === "removed").forEach(c => delete saved["items/" + c.doc.id]);
+    silent = true;   // automatic tidy-up is not an undo step
     if (!snap.metadata.fromCache) {
         const card = items.find(x => x.id === "household-bills");
         if (card && card.name === "Household bills") send(updateDoc(doc(db, "items", card.id), { name: HOUSEHOLD })); // shorter name, entries kept
@@ -862,6 +1042,7 @@ onSnapshot(collection(db, "items"), { includeMetadataChanges: true }, (snap) => 
         items.filter(x => UTILITIES.some(n => x.id === "utility-" + n.toLowerCase()) && !(x.logs || []).length)
             .forEach(x => send(deleteDoc(doc(db, "items", x.id))));
     }
+    silent = false;
     if (drawn && !snap.docChanges().length) return; // nothing to redraw, so typing is not interrupted
     drawn = true;
     render();
@@ -871,6 +1052,7 @@ onSnapshot(collection(db, "items"), { includeMetadataChanges: true }, (snap) => 
 
 onSnapshot(doc(db, "history", "main"), (snap) => {
     history = snap.exists() ? snap.data() : {};
+    saved["history/main"] = clone(history);
     renderSummary();
     if (view === "history") renderHistory();
 });
@@ -1002,7 +1184,6 @@ window.logEntry = async function (i) {
     }));
 };
 
-let lastAdded = null;
 let toastTimer = null;
 
 function showToast(msg) {
@@ -1010,7 +1191,7 @@ function showToast(msg) {
     const t = document.getElementById("toast");
     t.style.display = "flex";
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.style.display = "none"; lastAdded = null; }, 5000);
+    toastTimer = setTimeout(() => { t.style.display = "none"; }, 5000);
 }
 
 window.quickLog = async function (id, qty) {
@@ -1023,26 +1204,7 @@ window.quickLog = async function (id, qty) {
 
     send(updateDoc(doc(db, "items", id), { logs }));
 
-    lastAdded = { id, qty: entry.qty, date: entry.date };
     showToast(`${qty} item${qty > 1 ? "s" : ""} added to ${item.name}`);
-};
-
-window.undoLast = async function () {
-    if (!lastAdded) return;
-    const item = items.find(x => x.id === lastAdded.id);
-    if (!item) return;
-
-    const logs = item.logs || [];
-    for (let k = logs.length - 1; k >= 0; k--) {
-        if (Number(logs[k].qty) === lastAdded.qty && logs[k].date === lastAdded.date && !logs[k].comment && !hasAmount(logs[k])) {
-            logs.splice(k, 1);
-            break;
-        }
-    }
-    send(updateDoc(doc(db, "items", item.id), { logs }));
-
-    lastAdded = null;
-    document.getElementById("toast").style.display = "none";
 };
 
 window.editPrice = async function (i) {
@@ -1119,7 +1281,7 @@ window.payCompany = async function (i) {
 
     // Both changes are saved together, or neither is
     const batch = writeBatch(db);
-    batch.set(doc(db, "history", "main"), { [item.name]: arrayUnion(entry) }, { merge: true });
+    batch.addBill(doc(db, "history", "main"), item.name, entry);
     batch.update(doc(db, "items", item.id), { logs: [] });
     send(batch.commit());
 
@@ -1468,7 +1630,7 @@ window.render = function () {
                 .map((log, j) => ({ log, j }))
                 .sort((a, b) => parseAppDate(b.log.date) - parseAppDate(a.log.date) || b.j - a.j)
                 .map(({ log, j }) => `
-                <div class="log">
+                <div class="log" data-j="${j}">
                     <span class="log-dot"></span>
                     <div class="log-main">
                         <div><strong>${escapeHtml(String(log.qty))}</strong><span class="log-date">${escapeHtml(log.date || "")}</span><span class="log-date amt-pill">Amount: ${logAmount(log, item.price)}</span></div>
@@ -1486,7 +1648,7 @@ window.render = function () {
             const isUtility = item.id === "household-bills" || item.name === HOUSEHOLD;
 
             list.innerHTML += `
-                <div class="card">
+                <div class="card" data-id="${item.id}">
                     <div class="card-head" style="${headStyle(item.name, item)}">
                         <h2>${escapeHtml(item.name || "")}</h2>
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -1532,7 +1694,53 @@ window.render = function () {
             items.length ? "No category matches your search." : "No categories yet. Add your first one above."
         }</div>`;
     }
+    paintMark();
 };
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<script>
+    // Print in light colours with every section open, then put things back
+    let themeBefore, closed = [];
+    window.addEventListener("beforeprint", () => {
+        themeBefore = document.documentElement.getAttribute("data-theme");
+        document.documentElement.setAttribute("data-theme", "light");
+        closed = [...document.querySelectorAll("details:not([open])")];
+        closed.forEach(d => d.open = true);
+    });
+    window.addEventListener("afterprint", () => {
+        if (themeBefore === null) document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", themeBefore);
+        closed.forEach(d => d.open = false);
+    });
+    function exportPdf() { window.print(); }
+    async function takeShot() {
+        if (!window.htmlToImage) return alert("Screenshot needs the internet. Connect and reopen the app.");
+        const btn = document.getElementById("camBtn");
+        const page = document.querySelector(".container");
+        btn.disabled = true;
+        const hidden = [...page.querySelectorAll("details:not([open])")];
+        hidden.forEach(d => d.open = true);   // include Spending by category
+        try {
+            const url = await htmlToImage.toPng(page, {
+                backgroundColor: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+                width: page.scrollWidth,
+                height: page.scrollHeight,
+                pixelRatio: Math.min(2, 16000 / page.scrollHeight),   // very long pages stay within browser limits
+                style: { margin: "0" },
+                filter: node => !node.classList?.contains("top-actions")
+            });
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "bill-" + new Date().toISOString().slice(0, 10) + ".png";
+            a.click();
+        } catch (e) {
+            console.error(e);
+            alert("Could not take the screenshot");
+        }
+        hidden.forEach(d => d.open = false);
+        btn.disabled = false;
+    }
 </script>
 
 </body>
