@@ -643,6 +643,13 @@
     .icon-btn { min-width:38px; padding-left:8px; padding-right:8px; font-size:20px; line-height:1; }
     .icon-btn:disabled { opacity:.35; }
     .log.marked .log-date.amt-pill { background:#14532D; color:#FFFFFF; }
+    /* top buttons always stay inside the screen */
+    .stickybar .top-actions { flex:0 1 auto; flex-wrap:wrap; justify-content:flex-end; max-width:100%; min-width:0; }
+    @media (max-width:600px) {
+        .stickybar .top-actions { flex:1 1 100%; gap:4px; }
+        .stickybar .top-actions button { flex:1 1 auto; min-width:0; padding:8px 6px; font-size:13px; white-space:nowrap; }
+        .stickybar .top-actions .icon-btn:not([aria-label="Export as PDF"]) { font-size:18px; }
+    }
     @media print {
         * { -webkit-print-color-adjust:exact; print-color-adjust:exact; box-shadow:none !important; }
         body { background:#fff; padding:0; }
