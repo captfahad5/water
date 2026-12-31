@@ -741,12 +741,26 @@
     </div>
 </div>
 
+<div id="noNet" role="alert" hidden style="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.85);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:18px">No internet. Connect to view and change your bills.</div>
+<script>
+(function () {
+    var box = document.getElementById("noNet");
+    function check() {
+        box.hidden = navigator.onLine;
+        box.style.display = navigator.onLine ? "none" : "flex";
+        if (!navigator.onLine && document.activeElement) document.activeElement.blur();
+    }
+    window.addEventListener("online", check);
+    window.addEventListener("offline", check);
+    check();
+})();
+</script>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
     initializeFirestore,
-    persistentLocalCache,
-    persistentMultipleTabManager,
+    memoryLocalCache,
     writeBatch as _writeBatch,
     arrayUnion, arrayRemove,
     collection,
@@ -768,12 +782,12 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-// Keep a copy on the device; unsent changes survive closing the app
+// No copy is kept on the device: data always comes from the server
 const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    localCache: memoryLocalCache()
 });
 
-// Writes are saved on the device at once. Don't wait for the server, which never answers while offline.
+// Don't hold up the screen while the server saves.
 function send(write) {
     write.catch(err => {
         console.error(err);
