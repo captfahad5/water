@@ -510,6 +510,11 @@
     .modal-title { font-family:var(--display); font-weight:700; font-size:18px; }
     .cancel-btn { background:var(--surface-2); color:var(--ink); }
 
+    #holdBtn { position:relative; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    #holdBtn::before { content:""; position:absolute; inset:0; background:rgba(0,0,0,.3); transform:scaleX(0); transform-origin:left; }
+    #holdBtn.holding::before { transform:scaleX(1); transition:transform 3s linear; }
+    #holdBtn span { position:relative; }
+
     #toast {
         position:fixed;
         top:calc(16px + env(safe-area-inset-top, 0px));
@@ -732,6 +737,14 @@
 
 <div id="toast"><span id="toastMsg"></span><button onclick="undo()">Undo</button></div>
 
+<div class="modal" id="payModal" onclick="if (event.target === this) closePay()">
+    <div class="modal-box">
+        <div class="modal-title" id="payTitle"></div>
+        <button id="holdBtn" type="button"><span>Hold for 3 seconds to move</span></button>
+        <button class="cancel-btn" onclick="closePay()">Cancel</button>
+    </div>
+</div>
+
 <div class="modal" id="dateModal" onclick="closeModalOutside(event)">
     <div class="modal-box" onclick="event.stopPropagation()">
         <div class="modal-title">Change date</div>
@@ -885,8 +898,8 @@ function travel(back) {
     document.getElementById("toast").style.display = "none";
     setMark(ops, back ? "Undone: " : "Redone: ", back);
 }
-window.undo = () => travel(true);
-window.redo = () => travel(false);
+window.undo = () => { if (undoStack.length && confirm("Undo the last change?")) travel(true); };
+window.redo = () => { if (redoStack.length && confirm("Redo the last undone change?")) travel(false); };
 
 // Work out which card and which entry a step touched
 function setMark(ops, prefix, back) {
@@ -1275,8 +1288,41 @@ window.editAmount = async function (i, j) {
     }));
 };
 
-window.payCompany = async function (i) {
+// Move to history: tap to open the confirmation, then hold its button for 3 seconds
+let payId = null, holdTimer = null;
+
+window.payCompany = function (i) {
     const item = items[i];
+    if (!(item.logs || []).length) return alert("No entries to move to history");
+    payId = item.id;
+    document.getElementById("payTitle").textContent = "Move " + item.name + " to history?";
+    document.getElementById("payModal").style.display = "flex";
+};
+function stopHold() {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    document.getElementById("holdBtn").classList.remove("holding");
+}
+window.closePay = () => { stopHold(); payId = null; document.getElementById("payModal").style.display = "none"; };
+
+function startHold() {
+    if (holdTimer) return;
+    document.getElementById("holdBtn").classList.add("holding");
+    holdTimer = setTimeout(() => {
+        const id = payId;
+        closePay();
+        moveToHistory(id);
+    }, 3000);
+}
+const holdBtn = document.getElementById("holdBtn");
+holdBtn.addEventListener("pointerdown", e => { if (e.button === 0) startHold(); });
+["pointerup", "pointerleave", "pointercancel", "blur", "keyup"].forEach(t => holdBtn.addEventListener(t, stopHold));
+holdBtn.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); startHold(); } });
+holdBtn.addEventListener("contextmenu", e => e.preventDefault());   // no long-press menu on phones
+
+function moveToHistory(id) {
+    const item = items.find(x => x.id === id);
+    if (!item) return;
     const logs = item.logs || [];
 
     if (!logs.length) {
